@@ -1,0 +1,49 @@
+name: Check the site
+
+# When it runs: on every pull request, and by hand from the Actions tab
+on:
+  pull_request:
+  workflow_dispatch:
+
+# The jobs can only read the code. They can't change anything
+permissions:
+  contents: read
+
+# This is the CI part: it looks for mistakes before you merge.
+# The CD part (putting the site online) is done by GitHub Pages itself after a merge.
+#
+# The two jobs run at the same time, each on its own clean machine.
+# If one fails, the pull request shows a red cross, and you can open it to see why.
+jobs:
+  html:
+    name: HTML
+    runs-on: ubuntu-latest
+    steps:
+      # Copies the code of the pull request to the machine
+      - uses: actions/checkout@v7
+      # Installs Node.js, because the HTML checker needs it
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Finds mistakes like a tag that isn't closed or an id used twice.
+      # npx downloads the checker and runs it. The exact version keeps the result the same every time
+      - run: npx --yes html-validate@11.30.0 index.html 404.html
+
+  links:
+    name: Links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Opens every link in these files and fails if one is broken.
+      # --root-dir  says where a path like /style.css starts: in this folder
+      # --exclude   skips two addresses:
+      #   1. LinkedIn, because it blocks robots. Check that link by hand
+      #   2. this site's own address, because it only changes after the merge
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}
+            --exclude ^https://www\.linkedin\.com/
+            --exclude ^https://ultradevx\.github\.io/$
+            index.html 404.html README.md
